@@ -13,7 +13,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.logging.Level;
 
@@ -168,6 +170,8 @@ public final class YamlConfig extends YamlConfiguration {
         if (file.exists()) {
             try {
                 load(file);
+                // Parse handwritten comments into the replayed comments map, otherwise save() drops them
+                parseComments(Files.readAllLines(file.toPath(), StandardCharsets.UTF_8));
             } catch (Exception e) {
                 plugin.getLogger().log(Level.SEVERE, e, () -> "An error occurred while loading config file: " + file.getName());
             }
@@ -186,6 +190,21 @@ public final class YamlConfig extends YamlConfiguration {
         return comments.get(key);
     }
 
+    /**
+     * Set the comment of a key. The comment is written above the key on every save and
+     * replaces any previously set comment, including one from the default config.
+     *
+     * @param path    the key path
+     * @param comment the comment, or {@code null} to remove the comment of the key
+     */
+    public void setComment(String path, @Nullable String comment) {
+        if (comment == null) {
+            comments.remove(path);
+        } else {
+            comments.put(path, "\n# " + comment + "\n");
+        }
+    }
+
     @Nonnull
     @Override
     protected String buildHeader() {
@@ -195,7 +214,7 @@ public final class YamlConfig extends YamlConfiguration {
     @Nonnull
     @Override
     public String saveToString() {
-        options().copyDefaults(true).copyHeader(false).indent(2);
+        options().copyDefaults(true).parseComments(false).indent(2);
         String defaultSave = super.saveToString();
 
         try {
@@ -239,44 +258,45 @@ public final class YamlConfig extends YamlConfiguration {
 
     @Nonnull
     private String readDefaults(@Nonnull InputStream inputStream) throws IOException {
+        List<String> lines;
         try (BufferedReader input = new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8))) {
-            StringBuilder yamlBuilder = new StringBuilder();
-            StringBuilder commentBuilder = new StringBuilder("\n");
-            PathBuilder pathBuilder = new PathBuilder();
-            String line;
+            lines = input.lines().toList();
+        }
+        parseComments(lines);
+        return String.join("\n", lines) + "\n";
+    }
 
-            while ((line = input.readLine()) != null) {
-                yamlBuilder.append(line).append('\n');
+    private void parseComments(@Nonnull List<String> lines) {
+        StringBuilder commentBuilder = new StringBuilder("\n");
+        PathBuilder pathBuilder = new PathBuilder();
 
-                if (StringUtil.isBlank(line)) {
-                    // Skip
-                    continue;
-                }
-
-                if (line.contains("#")) {
-                    // Add to comment of next path
-                    commentBuilder.append(line).append('\n');
-                    continue;
-                }
-
-                if (line.contains(":")) {
-                    // Its part of a path
-                    pathBuilder.append(line);
-                } else {
-                    continue;
-                }
-
-                if (commentBuilder.length() != 1) {
-                    // Add the comment to the path and clear
-                    comments.put(pathBuilder.build(), commentBuilder.toString());
-                    commentBuilder = new StringBuilder("\n");
-                } else if (pathBuilder.inMainSection()) {
-                    // The main section should always have spaces between keys
-                    comments.put(pathBuilder.build(), "\n");
-                }
+        for (String line : lines) {
+            if (StringUtil.isBlank(line)) {
+                // Skip
+                continue;
             }
 
-            return yamlBuilder.toString();
+            if (line.contains("#")) {
+                // Add to comment of next path
+                commentBuilder.append(line).append('\n');
+                continue;
+            }
+
+            if (line.contains(":")) {
+                // Its part of a path
+                pathBuilder.append(line);
+            } else {
+                continue;
+            }
+
+            if (commentBuilder.length() != 1) {
+                // Add the comment to the path and clear
+                comments.put(pathBuilder.build(), commentBuilder.toString());
+                commentBuilder = new StringBuilder("\n");
+            } else if (pathBuilder.inMainSection()) {
+                // The main section should always have spaces between keys
+                comments.put(pathBuilder.build(), "\n");
+            }
         }
     }
 }

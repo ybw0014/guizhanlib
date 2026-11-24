@@ -1,0 +1,7 @@
+key-a: a
+# Comment for key-b
+key-b: b
+section:
+  # Comment for section.key-c
+  key-c: c
+key-d: d
