@@ -3,6 +3,7 @@ package net.guizhanss.guizhanlib.minecraft.utils;
 import lombok.experimental.UtilityClass;
 import org.bukkit.Bukkit;
 
+import javax.annotation.Nullable;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -13,6 +14,34 @@ import java.util.regex.Pattern;
 public class MinecraftVersionUtil {
 
     private static final Pattern VERSION_PATTERN = Pattern.compile("(\\d+)\\.(\\d+)(?:\\.(\\d+))?");
+
+    /**
+     * Parse a version string into a {@link MinecraftVersion}.
+     * <p>
+     * The string is matched leniently: the first {@code major.minor[.patch]} sequence
+     * found anywhere in the string is used, so prefixes and suffixes such as
+     * {@code v1.21.11} or {@code 1.21.11-R0.1} are accepted. A missing patch defaults to 0.
+     *
+     * @param version The version string to parse, may be null.
+     * @return The parsed version, or null if no version could be parsed.
+     */
+    @Nullable
+    public static MinecraftVersion parse(@Nullable String version) {
+        if (version == null) {
+            return null;
+        }
+        Matcher matcher = VERSION_PATTERN.matcher(version);
+
+        if (!matcher.find()) {
+            return null;
+        }
+
+        return new MinecraftVersion(
+            Integer.parseInt(matcher.group(1)),
+            Integer.parseInt(matcher.group(2)),
+            matcher.group(3) != null ? Integer.parseInt(matcher.group(3)) : 0
+        );
+    }
 
     /**
      * Check if the server's current minecraft version is at least the specified version (inclusive).
@@ -26,24 +55,19 @@ public class MinecraftVersionUtil {
      * @return Whether the server's current version is at least the specified version.
      */
     public static boolean isAtLeast(int major, int minor, int patch) {
-        String currentVersion = Bukkit.getServer().getMinecraftVersion();
-        Matcher matcher = VERSION_PATTERN.matcher(currentVersion);
+        MinecraftVersion currentVersion = parse(Bukkit.getServer().getMinecraftVersion());
 
-        if (!matcher.find()) {
+        if (currentVersion == null) {
             return false;
         }
 
-        int currentMajor = Integer.parseInt(matcher.group(1));
-        int currentMinor = Integer.parseInt(matcher.group(2));
-        int currentPatch = matcher.group(3) != null ? Integer.parseInt(matcher.group(3)) : 0;
-
-        if (currentMajor != major) {
-            return currentMajor > major;
+        if (currentVersion.major() != major) {
+            return currentVersion.major() > major;
         }
-        if (currentMinor != minor) {
-            return currentMinor > minor;
+        if (currentVersion.minor() != minor) {
+            return currentVersion.minor() > minor;
         }
-        return currentPatch >= patch;
+        return currentVersion.patch() >= patch;
     }
 
     /**

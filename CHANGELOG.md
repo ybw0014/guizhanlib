@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.2.0
+
+### Minecraft Version
+
+- Added `MinecraftVersion` record and `MinecraftVersionUtil.parse(String)`: parse any version string (e.g. the server's version or a user-supplied string) into `(major, minor, patch)`; returns `null` when no version can be parsed, and leniently accepts surrounding text such as `v1.21.11` or `1.21.11-R0.1`.
+- `MinecraftVersionUtil` now shares this single parsing implementation internally; `isAtLeast`/`isBefore` behavior is unchanged.
+
+### Minecraft 版本
+
+- 新增 `MinecraftVersion` record 与 `MinecraftVersionUtil.parse(String)`：把任意版本字符串（如服务器版本或用户提供的字符串）解析为 `(major, minor, patch)`；无法解析时返回 `null`，并宽松容忍前后缀文本（如 `v1.21.11`、`1.21.11-R0.1`）。
+- `MinecraftVersionUtil` 内部改用这一份解析实现；`isAtLeast`/`isBefore` 行为不变。
+
 ## 3.1.0
 
 ### Updater
